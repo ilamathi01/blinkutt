@@ -43,24 +43,24 @@ export const createPool = (): Pool => {
     });
 
     global._postgresPool.on('error', (err: Error & { code?: string }) => {
-      const transient = isTransientIdleDisconnect(err);
-      const entry = JSON.stringify({
-        timestamp: new Date().toISOString(),
-        level: transient ? 'INFO' : 'ERROR',
-        service: 'database-pool',
-        event_type: transient ? 'IdleClientRecycled' : 'PoolError',
-        message: transient
-          ? 'Idle PostgreSQL client closed by server; pool will open a fresh connection on demand'
-          : 'Unexpected error on idle PostgreSQL client',
-        error: err.message,
-        code: err.code,
-      });
-
-      if (transient) {
-        console.log(entry);
-      } else {
-        console.error(entry);
+      // Cloud SQL Developer Edition routinely closes idle clients during scale-to-zero
+      // or maintenance (e.g. 57P01). pg.Pool automatically drops the client and opens a
+      // fresh connection on demand, so swallow transient idle disconnects cleanly.
+      if (isTransientIdleDisconnect(err)) {
+        return;
       }
+
+      console.error(
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          level: 'ERROR',
+          service: 'database-pool',
+          event_type: 'PoolError',
+          message: 'Unexpected error on idle PostgreSQL client',
+          error: err.message,
+          code: err.code,
+        }),
+      );
     });
   }
   return global._postgresPool;

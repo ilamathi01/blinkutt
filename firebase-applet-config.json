@@ -3,6 +3,7 @@
   "appId": "1:761424148814:web:88882b3df3f7e32708061f",
   "apiKey": "AIzaSyArV-2qB2N45ZypQ94GZBWF-kx6i68FJAY",
   "authDomain": "shopvoice-prod-2026.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-blinkutflashsale-9419e695-813c-47b7-9915-e44f6c3ee50d",
   "storageBucket": "shopvoice-prod-2026.firebasestorage.app",
   "messagingSenderId": "761424148814",
   "measurementId": "",
