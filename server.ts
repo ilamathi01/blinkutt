@@ -36,6 +36,7 @@ import {
   projectInventoryEvent,
   rebuildAllCatalogProjections,
   rebuildCatalogProjectionForPair,
+  replayEventsFromOutbox,
 } from './server/services/catalog.service.ts';
 import {
   IdempotencyConflictError,
@@ -1064,6 +1065,18 @@ app.post('/api/admin/expire-stale', requireAuth, requireRole('admin', 'ops'), as
 app.post('/api/admin/relay-outbox', requireAuth, requireRole('admin', 'ops'), async (_req, res) => {
   const out = await relayOutboxBatch(100);
   res.json(out);
+});
+
+app.post('/api/admin/replay-events', requireAuth, requireRole('admin', 'ops'), async (req, res) => {
+  try {
+    const storeId = typeof req.body?.storeId === 'string' && req.body.storeId.trim() ? req.body.storeId.trim() : undefined;
+    const productId = typeof req.body?.productId === 'string' && req.body.productId.trim() ? req.body.productId.trim() : undefined;
+    const result = await replayEventsFromOutbox({ storeId, productId, limit: 500 });
+    res.json(result);
+  } catch (err) {
+    console.error('Replay events error:', err);
+    res.status(500).json({ error: 'Failed to replay historical events' });
+  }
 });
 
 app.post('/api/admin/chaos', requireAuth, requireRole('admin', 'ops'), (req, res) => {

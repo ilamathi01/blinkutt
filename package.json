@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/unit.test.ts tests/concurrency.test.ts tests/saga.test.ts tests/failure-injection.test.ts tests/api-e2e.test.ts tests/eval-mode-http.test.ts",
+    "test": "tsx --test tests/unit.test.ts tests/concurrency.test.ts tests/saga.test.ts tests/failure-injection.test.ts tests/chaos-recovery.test.ts tests/api-e2e.test.ts tests/eval-mode-http.test.ts",
+    "worker": "tsx scripts/outbox-worker.ts",
     "seed": "tsx scripts/seed.ts",
     "bench": "tsx scripts/run-concurrency-bench.ts"
   },

@@ -25,13 +25,28 @@ Blinkut separates fast catalog reads, authoritative transactional inventory muta
 | `GET` | `/api/orders/:id` | User-scoped order status (`CONFIRMED` after settlement) |
 | `POST` | `/api/eval/setup` | Enabled strictly when `EVAL_MODE=true`; returns `404` otherwise |
 
-Additional endpoints: `/api/openapi.json`, `/metrics` (Prometheus), `/healthz`, `/readyz`, `/livez`, `/api/waiting-room/*`, `/api/admin/*`, `/api/ai-ops/*`.
+Additional endpoints:
+- `GET /api/stores/:storeId/products/:productId/alternatives` — Nearest-store fulfillment fallback ranked by city, zone, and live stock.
+- `GET /api/admin/restock-suggestions` — Velocity-based restock recommendations computed from `inventory_audit_logs`.
+- `POST /api/admin/replay-events` — Replays historical `outbox_events` in `(occurred_at, event_id)` order into `catalog_read_model`.
+- `POST /api/auth/demo-session` — Seamless browser workspace session (disable anytime with `ALLOW_DEMO_SESSION=false`; raw protected APIs still enforce `401`/`403`).
+- `/api/openapi.json`, `/metrics` (Prometheus), `/healthz`, `/readyz`, `/livez`, `/api/waiting-room/*`, `/api/admin/*`, `/api/ai-ops/*`.
+
+## Independent Microservice Entrypoints (`services/`)
+
+While `server.ts` serves the unified Cloud Run deployment cleanly, every domain service also ships as an independently runnable entrypoint:
+
+- `services/catalog-service.ts` (`:3001`) — Catalog & CQRS read API
+- `services/inventory-service.ts` (`:3002`) — Atomic reserve / release / expiry API
+- `services/checkout-service.ts` (`:3003`) — Idempotent checkout saga & orders API
+- `services/payment-service.ts` (`:3004`) — Raw-body HMAC-SHA256 webhook verifier
+- `services/notification-worker.ts` — Standalone outbox relay & idempotent notification/projection worker
 
 ## Local Setup & Commands
 
 ```bash
 cp .env.example .env
-npm install
+npm install --legacy-peer-deps
 npm run dev
 ```
 
@@ -41,7 +56,7 @@ Seed 500 dark stores, 20 products, and 50,000 units:
 npm run seed
 ```
 
-Run tests:
+Run tests (includes unit, concurrency, saga, failure-injection, `SIGKILL` chaos recovery, API E2E, and eval-mode HTTP suites):
 
 ```bash
 npm test

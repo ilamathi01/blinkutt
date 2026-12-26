@@ -1,6 +1,6 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../src/db/index.ts';
-import { catalogReadModel, products, storeInventory, stores } from '../../src/db/schema.ts';
+import { catalogReadModel, outboxEvents, products, storeInventory, stores } from '../../src/db/schema.ts';
 import { coordinator } from './cache-limiter.ts';
 import type { EventEnvelope } from './event-bus.ts';
 import { logEvent } from './logger.ts';
@@ -188,7 +188,7 @@ export async function projectInventoryEvent(event: EventEnvelope): Promise<void>
   const confirmed = payload.confirmed_after;
 
   if (typeof available === 'number' && typeof reserved === 'number' && typeof confirmed === 'number') {
-    await db
+    const updated = await db
       .update(catalogReadModel)
       .set({
         availableStock: available,
@@ -198,7 +198,12 @@ export async function projectInventoryEvent(event: EventEnvelope): Promise<void>
         lastEventId: event.event_id,
         projectedAt: new Date(),
       })
-      .where(and(eq(catalogReadModel.storeId, storeId), eq(catalogReadModel.productId, productId)));
+      .where(and(eq(catalogReadModel.storeId, storeId), eq(catalogReadModel.productId, productId)))
+      .returning({ storeId: catalogReadModel.storeId });
+
+    if (updated.length === 0) {
+      await rebuildCatalogProjectionForPair(storeId, productId, event.event_id);
+    }
   } else {
     await rebuildCatalogProjectionForPair(storeId, productId, event.event_id);
   }
@@ -308,4 +313,66 @@ export async function rebuildAllCatalogProjections(storeIdFilter?: string): Prom
 
   coordinator.clearCache();
   return rows.length;
+}
+
+/**
+ * M4 Historical Event Replay: reconstructs catalog_read_model strictly from retained
+ * outbox_events ordered by (occurred_at, event_id), proving event-driven CQRS rebuildability.
+ */
+export async function replayEventsFromOutbox(options?: {
+  storeId?: string;
+  productId?: string;
+  limit?: number;
+}): Promise<{ replayedEvents: number; updatedPairs: number; storeId?: string; productId?: string }> {
+  const inventoryEventTypes = [
+    'InventoryReserved',
+    'InventoryReservationExpired',
+    'InventoryReservationReleased',
+    'InventoryConfirmed',
+  ];
+  const conditions = [inArray(outboxEvents.eventType, inventoryEventTypes)];
+  if (options?.storeId) conditions.push(eq(outboxEvents.storeId, options.storeId));
+  if (options?.productId) conditions.push(eq(outboxEvents.productId, options.productId));
+
+  const maxRows = Math.min(Math.max(options?.limit ?? 500, 1), 2000);
+  const events = await db
+    .select()
+    .from(outboxEvents)
+    .where(and(...conditions))
+    .orderBy(asc(outboxEvents.occurredAt), asc(outboxEvents.eventId))
+    .limit(maxRows);
+
+  const pairs = new Set<string>();
+  for (const row of events) {
+    await projectInventoryEvent({
+      event_id: row.eventId,
+      event_type: row.eventType as EventEnvelope['event_type'],
+      event_version: row.eventVersion,
+      aggregate_id: row.aggregateId,
+      aggregate_type: row.aggregateType,
+      partition_key: row.partitionKey,
+      store_id: row.storeId,
+      product_id: row.productId,
+      occurred_at: row.occurredAt.toISOString(),
+      correlation_id: row.correlationId,
+      causation_id: row.causationId,
+      payload: (row.payload as Record<string, unknown>) ?? {},
+    });
+    if (row.storeId && row.productId) {
+      pairs.add(`${row.storeId}:${row.productId}`);
+    }
+  }
+
+  if (options?.storeId) {
+    coordinator.invalidateStoreCache(options.storeId);
+  } else {
+    coordinator.clearCache();
+  }
+
+  return {
+    replayedEvents: events.length,
+    updatedPairs: pairs.size,
+    storeId: options?.storeId,
+    productId: options?.productId,
+  };
 }

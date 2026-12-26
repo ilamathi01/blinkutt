@@ -668,6 +668,13 @@ export function AdminDashboardView({
             </button>
             <button
               type="button"
+              onClick={() => runAdminAction('Replay Historical Events', '/api/admin/replay-events')}
+              className="px-4 py-2 text-xs font-semibold text-white bg-[#0b1220] hover:bg-slate-800 rounded-lg cursor-pointer"
+            >
+              Replay Historical Events
+            </button>
+            <button
+              type="button"
               onClick={() =>
                 runAdminAction('Rebuild Catalog Read Model', '/api/admin/rebuild-catalog')
               }
