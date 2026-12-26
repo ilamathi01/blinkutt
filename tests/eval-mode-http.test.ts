@@ -44,6 +44,7 @@ describe('Full EVAL_MODE=true HTTP Contract & 40-Way Race Suite', { skip: !hasDb
 
   before(async () => {
     child = spawn('npx', ['tsx', 'server.ts'], {
+      detached: true,
       env: {
         ...process.env,
         PORT: String(TEST_PORT),
@@ -59,8 +60,12 @@ describe('Full EVAL_MODE=true HTTP Contract & 40-Way Race Suite', { skip: !hasDb
   });
 
   after(async () => {
-    if (child) {
-      child.kill('SIGTERM');
+    if (child?.pid) {
+      try {
+        process.kill(-child.pid, 'SIGTERM');
+      } catch {
+        // Already exited
+      }
       await new Promise((r) => setTimeout(r, 300));
     }
     const ords = await db.select({ id: orders.id }).from(orders).where(eq(orders.storeId, storeId));

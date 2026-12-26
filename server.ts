@@ -35,6 +35,7 @@ import {
   listStores,
   projectInventoryEvent,
   rebuildAllCatalogProjections,
+  rebuildCatalogProjectionForPair,
 } from './server/services/catalog.service.ts';
 import {
   IdempotencyConflictError,
@@ -285,6 +286,7 @@ app.post('/api/eval/setup', async (req: AuthRequest, res: Response) => {
         },
       });
 
+    await rebuildCatalogProjectionForPair(store_id, product_id);
     coordinator.invalidateStoreCache(store_id);
     coordinator.resetLimiters();
 

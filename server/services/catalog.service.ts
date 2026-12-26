@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../../src/db/index.ts';
 import { catalogReadModel, products, storeInventory, stores } from '../../src/db/schema.ts';
 import { coordinator } from './cache-limiter.ts';
@@ -297,10 +297,10 @@ export async function rebuildAllCatalogProjections(storeIdFilter?: string): Prom
       .onConflictDoUpdate({
         target: [catalogReadModel.storeId, catalogReadModel.productId],
         set: {
-          availableStock: catalogReadModel.availableStock,
-          reservedStock: catalogReadModel.reservedStock,
-          confirmedStock: catalogReadModel.confirmedStock,
-          inStock: catalogReadModel.inStock,
+          availableStock: sql`excluded.available_stock`,
+          reservedStock: sql`excluded.reserved_stock`,
+          confirmedStock: sql`excluded.confirmed_stock`,
+          inStock: sql`excluded.in_stock`,
           projectedAt: new Date(),
         },
       });
