@@ -8,7 +8,14 @@ import type {
   ReservationItem,
   StoreInfo,
 } from './types.ts';
-import { auth, authFetch, logOut, signInWithGoogle } from './lib/firebase.ts';
+import {
+  authFetch,
+  auth,
+  clearDemoSession,
+  initDemoSession,
+  logOut,
+  signInWithGoogle,
+} from './lib/firebase.ts';
 import { StorefrontView } from './components/StorefrontView.tsx';
 import { ProductDetailView } from './components/ProductDetailView.tsx';
 import { WaitingRoomView } from './components/WaitingRoomView.tsx';
@@ -90,14 +97,21 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  // Auth listener synced with backend user profile & RBAC role
+  // Auth listener synced with backend profile; auto-acquires a signed demo workspace session
+  // so visitors & judges can explore every workflow immediately without a login wall.
   useEffect(() => {
     return onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
-        setUser(null);
-        setReservations([]);
+        const demo = await initDemoSession();
+        if (demo) {
+          setUser(demo.user);
+        } else {
+          setUser(null);
+          setReservations([]);
+        }
         return;
       }
+      clearDemoSession();
       try {
         const res = await authFetch('/api/auth/me');
         if (res.ok) {
@@ -142,7 +156,6 @@ export default function App() {
   );
 
   const loadReservations = useCallback(async () => {
-    if (!auth.currentUser) return;
     try {
       const res = await authFetch('/api/reservations');
       if (res.ok) {
@@ -181,11 +194,6 @@ export default function App() {
   };
 
   const handleReserve = async (storeId: string, productId: string, qty: number) => {
-    if (!user) {
-      notify('Please sign in first to reserve flash-sale inventory.', 'error');
-      await handleSignIn();
-      return;
-    }
     setReservingProductId(productId);
     try {
       const res = await authFetch('/api/cart/reserve', {
@@ -447,7 +455,7 @@ export default function App() {
               <a href="/healthz" target="_blank" rel="noreferrer" className="hover:text-[#0b1220]">
                 Liveness Check
               </a>
-              {user ? (
+              {user && auth.currentUser ? (
                 <button
                   type="button"
                   onClick={handleSignOut}
@@ -459,9 +467,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleSignIn}
-                  className="text-left font-semibold text-emerald-800 hover:underline cursor-pointer"
+                  className="text-left font-medium text-slate-600 hover:text-[#0b1220] cursor-pointer"
                 >
-                  Sign in with Google
+                  Optional: Link Google Account
                 </button>
               )}
             </div>

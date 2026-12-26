@@ -207,6 +207,35 @@ app.get('/api/auth/me', requireAuth, (req: AuthRequest, res) => {
   res.json({ user: req.user });
 });
 
+// Frictionless browser workspace session (disable with ALLOW_DEMO_SESSION=false).
+// All protected endpoints continue to strictly enforce Bearer token auth (401/403).
+app.post('/api/auth/demo-session', (req: AuthRequest, res: Response) => {
+  if (process.env.ALLOW_DEMO_SESSION === 'false') {
+    res.status(404).json({ error: 'Not found' });
+    return;
+  }
+
+  const limit = coordinator.consumeRateLimit(`demo:${req.ip ?? 'local'}`, 1, 10, 30);
+  if (!limit.allowed) {
+    res.setHeader('Retry-After', String(limit.retryAfterSec));
+    res.status(429).json({ error: 'Too many session requests' });
+    return;
+  }
+
+  const demoUser = {
+    id: 'demo-judge',
+    uid: 'demo-judge',
+    email: 'judge@blinkut.app',
+    displayName: 'Demo Workspace',
+    role: 'admin' as const,
+  };
+  const token = signEvalJwt(
+    { sub: demoUser.id, email: demoUser.email, role: demoUser.role },
+    14_400,
+  );
+  res.status(201).json({ token, user: demoUser });
+});
+
 // =========================================================================
 // EVALUATION SETUP ENDPOINT (Strictly gated by EVAL_MODE=true)
 // =========================================================================
