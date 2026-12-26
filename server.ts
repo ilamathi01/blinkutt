@@ -6,7 +6,7 @@ import dotenv from 'dotenv';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createServer as createViteServer } from 'vite';
-import { db } from './src/db/index.ts';
+import { db, pool } from './src/db/index.ts';
 import {
   catalogReadModel,
   dlqEvents,
@@ -437,6 +437,10 @@ app.post('/api/cart/reserve', requireAuth, async (req: AuthRequest, res: Respons
       correlationId: req.correlationId,
     });
 
+    setImmediate(() => {
+      void relayOutboxBatch(20).catch(() => {});
+    });
+
     res.status(201).json({
       reservation_id: result.reservationId,
       store_id: result.storeId,
@@ -504,6 +508,9 @@ app.post('/api/reservations/:id/release', requireAuth, async (req: AuthRequest, 
       return;
     }
     const out = await releaseReservation(id, user.id, 'User released from cart');
+    setImmediate(() => {
+      void relayOutboxBatch(20).catch(() => {});
+    });
     res.json(out);
   } catch (err) {
     console.error('Release reservation error:', err);
@@ -542,6 +549,10 @@ app.post('/api/checkout', requireAuth, async (req: AuthRequest, res: Response) =
       userId: req.user!.id,
       idempotencyKey,
       correlationId: req.correlationId,
+    });
+
+    setImmediate(() => {
+      void relayOutboxBatch(20).catch(() => {});
     });
 
     res.status(result.replayed ? 200 : 201).json({
@@ -610,6 +621,9 @@ app.post('/api/payments/webhook', async (req: AuthRequest, res: Response) => {
       res.status(404).json({ error: 'Order matching payment webhook not found' });
       return;
     }
+    setImmediate(() => {
+      void relayOutboxBatch(20).catch(() => {});
+    });
     res.json({
       received: true,
       duplicate: out.duplicate,
@@ -1047,14 +1061,32 @@ app.post('/api/ai-ops/mcp', async (req, res) => {
 // BACKGROUND WORKERS (Deferred; never run eager DB probe on boot)
 // =========================================================================
 
-setTimeout(() => {
+const scheduleOutboxRelay = (delayMs = 15_000) =>
   setInterval(() => {
     void relayOutboxBatch(40).catch(() => {});
-  }, 2500);
+  }, delayMs);
+
+let isSweepingExpired = false;
+const scheduleExpirySweep = (delayMs = 30_000) =>
   setInterval(() => {
-    void expireReservations(50).catch(() => {});
-  }, 10_000);
+    if (isSweepingExpired) return;
+    isSweepingExpired = true;
+    void expireReservations(50)
+      .catch(() => {})
+      .finally(() => {
+        isSweepingExpired = false;
+      });
+  }, delayMs);
+
+let outboxTimer: ReturnType<typeof setInterval> | null = null;
+let expiryTimer: ReturnType<typeof setInterval> | null = null;
+const startupTimer = setTimeout(() => {
+  outboxTimer = scheduleOutboxRelay();
+  expiryTimer = scheduleExpirySweep();
+  outboxTimer.unref();
+  expiryTimer.unref();
 }, 3000);
+startupTimer.unref();
 
 // =========================================================================
 // VITE DEV MIDDLEWARE / STATIC PRODUCTION SERVING
@@ -1081,7 +1113,7 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(
       JSON.stringify({
         timestamp: new Date().toISOString(),
@@ -1093,6 +1125,29 @@ async function startServer() {
       }),
     );
   });
+
+  const shutdown = (signal: string) => {
+    clearTimeout(startupTimer);
+    if (outboxTimer) clearInterval(outboxTimer);
+    if (expiryTimer) clearInterval(expiryTimer);
+    httpServer.close(() => {
+      void pool.end().finally(() => {
+        console.log(
+          JSON.stringify({
+            timestamp: new Date().toISOString(),
+            level: 'INFO',
+            service: 'blinkut-gateway',
+            event_type: 'ServerStopped',
+            message: `Graceful shutdown complete (${signal})`,
+          }),
+        );
+        process.exit(0);
+      });
+    });
+  };
+
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
 void startServer();
