@@ -1061,13 +1061,13 @@ app.post('/api/ai-ops/mcp', async (req, res) => {
 // BACKGROUND WORKERS (Deferred; never run eager DB probe on boot)
 // =========================================================================
 
-const scheduleOutboxRelay = (delayMs = 15_000) =>
+const scheduleOutboxRelay = (delayMs = 60_000) =>
   setInterval(() => {
     void relayOutboxBatch(40).catch(() => {});
   }, delayMs);
 
 let isSweepingExpired = false;
-const scheduleExpirySweep = (delayMs = 30_000) =>
+const scheduleExpirySweep = (delayMs = 60_000) =>
   setInterval(() => {
     if (isSweepingExpired) return;
     isSweepingExpired = true;
@@ -1085,7 +1085,7 @@ const startupTimer = setTimeout(() => {
   expiryTimer = scheduleExpirySweep();
   outboxTimer.unref();
   expiryTimer.unref();
-}, 3000);
+}, 10_000);
 startupTimer.unref();
 
 // =========================================================================

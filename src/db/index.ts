@@ -36,9 +36,9 @@ export const createPool = (): Pool => {
       database: process.env['SQL_DB_NAME'],
       max: 15,
       connectionTimeoutMillis: 15000,
-      idleTimeoutMillis: 15000,
+      idleTimeoutMillis: 10000,
       keepAlive: true,
-      keepAliveInitialDelayMillis: 10000,
+      keepAliveInitialDelayMillis: 5000,
       allowExitOnIdle: true,
     });
 
@@ -46,7 +46,7 @@ export const createPool = (): Pool => {
       const transient = isTransientIdleDisconnect(err);
       const entry = JSON.stringify({
         timestamp: new Date().toISOString(),
-        level: transient ? 'WARN' : 'ERROR',
+        level: transient ? 'INFO' : 'ERROR',
         service: 'database-pool',
         event_type: transient ? 'IdleClientRecycled' : 'PoolError',
         message: transient
@@ -57,7 +57,7 @@ export const createPool = (): Pool => {
       });
 
       if (transient) {
-        console.warn(entry);
+        console.log(entry);
       } else {
         console.error(entry);
       }
