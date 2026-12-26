@@ -373,6 +373,66 @@ app.get('/api/stores/:storeId/products/:productId', async (req, res) => {
   }
 });
 
+// Bonus: Nearest-store fulfillment fallback across the 500 dark-store network
+app.get('/api/stores/:storeId/products/:productId/alternatives', async (req, res) => {
+  const storeId = String(req.params.storeId);
+  const productId = String(req.params.productId);
+  const minQty = Math.min(Math.max(Number(req.query.qty ?? 1) || 1, 1), 100);
+
+  try {
+    const [originStore] = await db.select().from(stores).where(eq(stores.id, storeId)).limit(1);
+    const originCity = originStore?.city ?? '';
+    const originZone = originStore?.zone ?? '';
+
+    const rows = await db
+      .select({
+        storeId: storeInventory.storeId,
+        storeName: stores.name,
+        city: stores.city,
+        zone: stores.zone,
+        availableStock: storeInventory.availableStock,
+        reservedStock: storeInventory.reservedStock,
+        version: storeInventory.version,
+      })
+      .from(storeInventory)
+      .innerJoin(stores, eq(storeInventory.storeId, stores.id))
+      .where(
+        and(
+          eq(storeInventory.productId, productId),
+          eq(stores.status, 'ACTIVE'),
+          sql`${storeInventory.storeId} <> ${storeId}`,
+          sql`${storeInventory.availableStock} >= ${minQty}`,
+        ),
+      )
+      .orderBy(
+        sql`CASE WHEN ${stores.city} = ${originCity} AND ${stores.zone} = ${originZone} THEN 0 WHEN ${stores.city} = ${originCity} THEN 1 ELSE 2 END`,
+        desc(storeInventory.availableStock),
+        asc(storeInventory.storeId),
+      )
+      .limit(6);
+
+    const alternatives = rows.map((r, idx) => {
+      const sameZone = Boolean(originZone) && r.city === originCity && r.zone === originZone;
+      const sameCity = Boolean(originCity) && r.city === originCity;
+      return {
+        ...r,
+        proximityLabel: sameZone ? 'Same zone' : sameCity ? 'Same city' : 'Network store',
+        estimatedDispatchMin: sameZone ? 8 : sameCity ? 14 : 22 + idx * 3,
+      };
+    });
+
+    res.json({
+      originStoreId: storeId,
+      productId,
+      minQty,
+      alternatives,
+    });
+  } catch (err) {
+    console.error('Alternatives lookup error:', err);
+    res.status(500).json({ error: 'Failed to find nearest fulfillment stores' });
+  }
+});
+
 // =========================================================================
 // FLASH-SALE WAITING ROOM
 // =========================================================================
@@ -811,6 +871,99 @@ app.get('/api/admin/inventory', async (req, res) => {
   } catch (err) {
     console.error('Admin inventory error:', err);
     res.status(500).json({ error: 'Failed to fetch inventory ledger' });
+  }
+});
+
+// Bonus: Sales-velocity restock recommendations computed from live audit ledger
+app.get('/api/admin/restock-suggestions', async (req, res) => {
+  const storeId = typeof req.query.storeId === 'string' ? req.query.storeId : 'store-1';
+  try {
+    const velocityRows = await db
+      .select({
+        productId: inventoryAuditLogs.productId,
+        reservedEvents: sql<number>`count(*) filter (where ${inventoryAuditLogs.action} = 'RESERVE')::int`,
+        confirmedEvents: sql<number>`count(*) filter (where ${inventoryAuditLogs.action} = 'CONFIRM')::int`,
+        totalReservedQty: sql<number>`coalesce(sum(abs(${inventoryAuditLogs.deltaAvailable})) filter (where ${inventoryAuditLogs.action} = 'RESERVE'), 0)::int`,
+        totalConfirmedQty: sql<number>`coalesce(sum(${inventoryAuditLogs.deltaConfirmed}) filter (where ${inventoryAuditLogs.action} = 'CONFIRM'), 0)::int`,
+      })
+      .from(inventoryAuditLogs)
+      .where(eq(inventoryAuditLogs.storeId, storeId))
+      .groupBy(inventoryAuditLogs.productId);
+
+    const velocityMap = new Map(velocityRows.map((r) => [r.productId, r]));
+
+    const inventoryRows = await db
+      .select({
+        storeId: storeInventory.storeId,
+        productId: storeInventory.productId,
+        sku: products.sku,
+        name: products.name,
+        category: products.category,
+        initialStock: storeInventory.initialStock,
+        availableStock: storeInventory.availableStock,
+        reservedStock: storeInventory.reservedStock,
+        confirmedStock: storeInventory.confirmedStock,
+      })
+      .from(storeInventory)
+      .innerJoin(products, eq(storeInventory.productId, products.id))
+      .where(eq(storeInventory.storeId, storeId))
+      .orderBy(asc(storeInventory.availableStock), asc(products.name));
+
+    const suggestions = inventoryRows.map((row) => {
+      const vel = velocityMap.get(row.productId);
+      const demandUnits = (vel?.totalReservedQty ?? 0) + (vel?.totalConfirmedQty ?? 0);
+      const sellThroughPct =
+        row.initialStock > 0
+          ? Math.min(100, Math.round(((row.initialStock - row.availableStock) / row.initialStock) * 100))
+          : 100;
+      const targetBuffer = Math.max(row.initialStock, 40, demandUnits * 2);
+      const deficit = Math.max(0, targetBuffer - row.availableStock);
+
+      let riskLevel: 'CRITICAL' | 'LOW' | 'HEALTHY' = 'HEALTHY';
+      if (row.availableStock === 0 || (row.initialStock > 0 && row.availableStock / row.initialStock <= 0.15)) {
+        riskLevel = 'CRITICAL';
+      } else if (sellThroughPct >= 60 || row.availableStock <= 12) {
+        riskLevel = 'LOW';
+      }
+
+      const velocityPerHour = Math.max(demandUnits, Math.round((row.reservedStock + row.confirmedStock) * 1.5));
+      const estHoursCover =
+        row.availableStock === 0
+          ? 0
+          : velocityPerHour > 0
+            ? Number((row.availableStock / velocityPerHour).toFixed(1))
+            : 24;
+
+      return {
+        storeId: row.storeId,
+        productId: row.productId,
+        sku: row.sku,
+        name: row.name,
+        category: row.category,
+        initialStock: row.initialStock,
+        availableStock: row.availableStock,
+        reservedStock: row.reservedStock,
+        confirmedStock: row.confirmedStock,
+        demandUnits,
+        sellThroughPct,
+        estHoursCover,
+        riskLevel,
+        recommendedRestockUnits: riskLevel === 'HEALTHY' ? 0 : Math.max(deficit, 15),
+      };
+    });
+
+    const criticalCount = suggestions.filter((s) => s.riskLevel === 'CRITICAL').length;
+    const lowCount = suggestions.filter((s) => s.riskLevel === 'LOW').length;
+    const totalRecommendedUnits = suggestions.reduce((acc, s) => acc + s.recommendedRestockUnits, 0);
+
+    res.json({
+      storeId,
+      summary: { criticalCount, lowCount, totalRecommendedUnits, skuCount: suggestions.length },
+      suggestions,
+    });
+  } catch (err) {
+    console.error('Restock suggestions error:', err);
+    res.status(500).json({ error: 'Failed to compute restock suggestions' });
   }
 });
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Search, ShieldCheck, Store } from 'lucide-react';
+import { ArrowRight, RefreshCw, Search, ShieldCheck, Store } from 'lucide-react';
 import type { CatalogProduct, StoreInfo } from '../types.ts';
 import { ProductCard } from './ProductCard.tsx';
 
@@ -18,6 +18,8 @@ interface StorefrontViewProps {
   onReserve: (product: CatalogProduct) => void;
   onNavigateCatalog: () => void;
   onNavigateWaitingRoom: () => void;
+  onNavigateAdmin: () => void;
+  onNavigateAiOps: () => void;
 }
 
 const CATEGORIES = ['All', 'Dry Fruits', 'Pantry', 'Beverages', 'Dairy', 'Sweets', 'Fresh'];
@@ -62,6 +64,8 @@ export function StorefrontView({
   onReserve,
   onNavigateCatalog,
   onNavigateWaitingRoom,
+  onNavigateAdmin,
+  onNavigateAiOps,
 }: StorefrontViewProps) {
   const [category, setCategory] = useState('All');
   const [search, setSearch] = useState('');
@@ -82,104 +86,120 @@ export function StorefrontView({
 
   const activeStore = stores.find((s) => s.id === selectedStoreId);
   const displayedProducts = mode === 'home' ? filteredProducts.slice(0, 6) : filteredProducts;
+  const totalAvailableHere = products.reduce((sum, p) => sum + Math.max(0, p.availableStock), 0);
 
   return (
-    <div className="max-w-[1240px] mx-auto px-6 lg:px-8 py-10 space-y-12">
+    <div className="max-w-[1280px] mx-auto px-6 lg:px-8 py-10 lg:py-14 space-y-16 lg:space-y-20">
       {mode === 'home' && (
-        <section className="space-y-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            <div className="lg:col-span-6 flex flex-col justify-center gap-6 py-4">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+        <section className="space-y-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+            <div className="lg:col-span-6 flex flex-col justify-center gap-7 py-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
                 <span>Festival Drop</span>
                 <span aria-hidden="true">·</span>
                 <span>500 Dark Stores</span>
                 <span aria-hidden="true">·</span>
-                <span>20 Featured Products</span>
+                <span>50,000 Seeded Units</span>
               </div>
 
-              <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.08] text-balance">
-                Festive essentials reserved atomically in milliseconds.
+              <h1 className="font-display text-[clamp(2.35rem,4.4vw,3.75rem)] font-bold tracking-[-0.035em] text-[#0b1220] leading-[1.04] text-balance">
+                Flash commerce built to never oversell.
               </h1>
 
-              <p className="text-base text-slate-600 max-w-xl leading-relaxed">
-                Every reservation holds real stock inside a transactional PostgreSQL ledger with
-                strict non-negative constraints and signed payment settlement. No overselling during
-                peak 8 PM spikes.
+              <p className="text-[16px] text-slate-600 max-w-xl leading-[1.65]">
+                Blinkut pairs a flagship quick-commerce storefront with an atomic PostgreSQL
+                inventory ledger, idempotent payment sagas, and automatic nearest-store fulfillment
+                routing engineered for 8 PM festival spikes.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={onNavigateCatalog}
-                  className="px-6 py-3 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800 focus-visible:ring-offset-2"
                 >
-                  Browse Full Drop
+                  Shop Live Drop
+                  <ArrowRight className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={onNavigateWaitingRoom}
-                  className="px-5 py-3 text-sm font-semibold text-slate-900 bg-white border border-slate-200 hover:border-slate-300 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  onClick={onNavigateAdmin}
+                  className="px-6 py-3 text-sm font-semibold text-[#0b1220] bg-white surface-hairline hover:bg-slate-50 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800 focus-visible:ring-offset-2"
                 >
-                  Enter Waiting Room
+                  Open Operations Console
                 </button>
               </div>
             </div>
 
-            <div className="lg:col-span-6 relative rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 min-h-[300px]">
+            <div className="lg:col-span-6 relative rounded-2xl overflow-hidden bg-[#e9ecf0] surface-hairline min-h-[340px] lg:min-h-[440px]">
               <img
                 src="/src/assets/images/hero_festival_grocery_1798309125598.jpg"
-                alt="Curated festive gourmet grocery collection"
+                alt="Curated festive gourmet grocery drop"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
               />
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-6 sm:p-7 flex items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs font-medium text-white/80">Next 8 PM Drop Window</p>
+                  <p className="font-mono text-2xl sm:text-3xl font-semibold text-white tabular-nums tracking-tight mt-0.5">
+                    {countdown.hh}:{countdown.mm}:{countdown.ss}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs font-medium text-white/80">Active Node</p>
+                  <p className="font-display text-sm font-semibold text-white mt-0.5">
+                    {activeStore ? activeStore.zone : selectedStoreId}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-b border-slate-200 py-5 gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-b divider-hairline py-6 gap-6">
             <div>
-              <p className="text-xs text-slate-500">Next 8 PM Drop In</p>
-              <p className="font-mono text-xl font-semibold text-slate-900 tabular-nums mt-1">
-                {countdown.hh}:{countdown.mm}:{countdown.ss}
+              <p className="text-xs text-slate-500">Inventory Integrity</p>
+              <p className="font-display text-lg font-semibold text-emerald-800 mt-1 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                Zero Oversell
               </p>
             </div>
             <div>
-              <p className="text-xs text-slate-500">Active Dark Store</p>
-              <p className="font-display text-base font-semibold text-slate-900 mt-1 truncate">
-                {activeStore ? activeStore.name : selectedStoreId}
+              <p className="text-xs text-slate-500">Units Ready at {selectedStoreId}</p>
+              <p className="font-mono text-xl font-semibold text-[#0b1220] tabular-nums mt-1">
+                {totalAvailableHere.toLocaleString()}
               </p>
             </div>
             <div>
-              <p className="text-xs text-slate-500">Reservation Window</p>
-              <p className="font-mono text-xl font-semibold text-slate-900 tabular-nums mt-1">
+              <p className="text-xs text-slate-500">Reservation Hold Window</p>
+              <p className="font-mono text-xl font-semibold text-[#0b1220] tabular-nums mt-1">
                 5:00 min
               </p>
             </div>
             <div>
-              <p className="text-xs text-slate-500">Stock Guarantee</p>
-              <p className="font-display text-base font-semibold text-emerald-700 mt-1 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                Zero Oversell
+              <p className="text-xs text-slate-500">Fulfillment Network</p>
+              <p className="font-mono text-xl font-semibold text-[#0b1220] tabular-nums mt-1">
+                500 stores
               </p>
             </div>
           </div>
         </section>
       )}
 
-      <section className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 pb-5">
+      <section className="space-y-7">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b divider-hairline pb-5">
           <div>
-            <h2 className="font-display text-2xl font-bold text-slate-900 tracking-tight">
-              {mode === 'home' ? 'Featured Flash Drop' : 'Store Product Catalog'}
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0b1220] tracking-[-0.025em]">
+              {mode === 'home' ? 'Featured Festival Collection' : 'Dark-Store Live Catalog'}
             </h2>
-            <p className="text-sm text-slate-500 mt-1 flex flex-wrap items-center gap-2">
-              <span>Store: {selectedStoreId}</span>
+            <p className="text-sm text-slate-500 mt-1.5 flex flex-wrap items-center gap-2">
+              <span>{activeStore ? `${activeStore.name} (${activeStore.city})` : selectedStoreId}</span>
               <span aria-hidden="true">·</span>
               <span>Source: {catalogSource.replace('_', ' ')}</span>
               {staleWarning && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="text-amber-700">
-                    Read model snapshot (validated atomically on reserve)
+                    Read-model snapshot (verified atomically on reserve)
                   </span>
                 </>
               )}
@@ -193,7 +213,7 @@ export function StorefrontView({
                 value={selectedStoreId}
                 onChange={(e) => onStoreChange(e.target.value)}
                 aria-label="Select dark store"
-                className="pl-9 pr-8 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                className="pl-9 pr-8 py-2.5 text-sm bg-white surface-hairline rounded-xl text-[#0b1220] focus:outline-none focus:ring-2 focus:ring-emerald-800 cursor-pointer"
               >
                 {stores.length > 0 ? (
                   stores.map((s) => (
@@ -210,7 +230,7 @@ export function StorefrontView({
             <button
               type="button"
               onClick={() => onRefresh(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-slate-700 bg-white surface-hairline hover:bg-slate-50 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Refresh
@@ -219,16 +239,16 @@ export function StorefrontView({
         </div>
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto max-w-full">
+          <div className="flex items-center gap-1 p-1 bg-slate-200/60 rounded-xl overflow-x-auto max-w-full">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategory(cat)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   category === cat
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#0b1220] shadow-xs'
+                    : 'text-slate-600 hover:text-[#0b1220]'
                 }`}
               >
                 {cat}
@@ -236,46 +256,45 @@ export function StorefrontView({
             ))}
           </div>
 
-          <label className="relative w-full md:w-64">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <label className="relative w-full md:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search products or SKU"
-              className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              placeholder="Search products, category, or SKU"
+              className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-white surface-hairline rounded-xl text-[#0b1220] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-800"
             />
           </label>
         </div>
 
         {loading && products.length === 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7">
             {Array.from({ length: 6 }).map((_, idx) => (
               <div
                 key={idx}
-                className="bg-white border border-slate-200 rounded-xl overflow-hidden animate-pulse"
+                className="bg-white surface-hairline rounded-2xl overflow-hidden animate-pulse"
               >
-                <div className="aspect-[4/3] bg-slate-200" />
-                <div className="p-5 space-y-3">
+                <div className="aspect-[4/3] bg-slate-200/70" />
+                <div className="p-6 space-y-3">
                   <div className="h-3 bg-slate-200 rounded w-1/3" />
                   <div className="h-5 bg-slate-200 rounded w-3/4" />
-                  <div className="h-9 bg-slate-100 rounded w-full mt-4" />
+                  <div className="h-10 bg-slate-100 rounded-lg w-full mt-4" />
                 </div>
               </div>
             ))}
           </div>
         ) : displayedProducts.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
-            <p className="font-display text-lg font-semibold text-slate-900">
-              No inventory records loaded for {selectedStoreId}
+          <div className="bg-white surface-hairline rounded-2xl p-12 text-center space-y-3">
+            <p className="font-display text-lg font-semibold text-[#0b1220]">
+              No matching inventory for {selectedStoreId}
             </p>
             <p className="text-sm text-slate-500 max-w-md mx-auto">
-              Seed the 500 dark stores and 20 flash-sale products from the Admin Dashboard, or try
-              clearing your search filter.
+              Clear your search filter or switch to another dark store to inspect live stock.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7">
             {displayedProducts.map((product) => (
               <ProductCard
                 key={product.productId}
@@ -293,13 +312,87 @@ export function StorefrontView({
             <button
               type="button"
               onClick={onNavigateCatalog}
-              className="px-6 py-2.5 text-sm font-semibold text-slate-900 bg-white border border-slate-200 hover:border-slate-300 rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-[#0b1220] bg-white surface-hairline hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
             >
               View all {filteredProducts.length} products
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         )}
       </section>
+
+      {mode === 'home' && (
+        <section className="border-t divider-hairline pt-14 space-y-10">
+          <div className="max-w-2xl space-y-2">
+            <p className="text-xs font-medium text-slate-500">Distributed Systems Architecture</p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0b1220] tracking-[-0.025em] text-balance">
+              Three guarantees behind every single order.
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-10">
+            <div className="flex flex-col justify-between gap-5 border-t divider-hairline pt-6">
+              <div className="space-y-2.5">
+                <h3 className="font-display text-lg font-semibold text-[#0b1220]">
+                  01. Atomic Stock Ledger
+                </h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Every reserve runs a conditional PostgreSQL update with non-negative CHECK
+                  constraints and row-level locking, eliminating oversells even under massive spikes.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onNavigateWaitingRoom}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800 hover:text-emerald-900 cursor-pointer w-fit"
+              >
+                Explore traffic shaping
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col justify-between gap-5 border-t divider-hairline pt-6">
+              <div className="space-y-2.5">
+                <h3 className="font-display text-lg font-semibold text-[#0b1220]">
+                  02. Idempotent Checkout Saga
+                </h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Enforced Idempotency-Key hashing, raw-body HMAC-SHA256 signed webhooks with replay
+                  protection, and automatic compensating releases protect every transaction.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onNavigateAdmin}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800 hover:text-emerald-900 cursor-pointer w-fit"
+              >
+                Run live stress test
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col justify-between gap-5 border-t divider-hairline pt-6">
+              <div className="space-y-2.5">
+                <h3 className="font-display text-lg font-semibold text-[#0b1220]">
+                  03. Outbox, Routing & AI Ops
+                </h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Transactional outbox sync keeps read models fresh without dual writes, nearest-store
+                  routing recovers sold-out baskets, and AI Ops diagnoses spikes from real logs.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onNavigateAiOps}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800 hover:text-emerald-900 cursor-pointer w-fit"
+              >
+                Open AI Ops Copilot
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

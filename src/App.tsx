@@ -221,13 +221,13 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div className="min-h-screen flex flex-col bg-[#f7f8fa] text-[#0b1220]">
+      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b divider-hairline">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
           <button
             type="button"
             onClick={() => navigate('home')}
-            className="font-display text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-[20px] font-bold tracking-[-0.03em] text-[#0b1220] whitespace-nowrap shrink-0 cursor-pointer"
           >
             Blinkut
           </button>
@@ -243,8 +243,8 @@ export default function App() {
                   onClick={() => navigate(link.id)}
                   className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'border-emerald-700 text-slate-900'
-                      : 'border-transparent hover:text-slate-900'
+                      ? 'border-emerald-800 text-[#0b1220]'
+                      : 'border-transparent hover:text-[#0b1220]'
                   }`}
                 >
                   {link.label}
@@ -257,7 +257,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigate('cart')}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#0b1220] hover:bg-emerald-900 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
               Cart ({activeCartCount})
@@ -275,13 +275,13 @@ export default function App() {
         </div>
 
         {mobileMenuOpen && (
-          <nav className="md:hidden border-t border-slate-200 bg-white px-6 py-4 flex flex-col gap-3 text-sm font-medium">
+          <nav className="md:hidden border-t divider-hairline bg-white px-6 py-4 flex flex-col gap-3 text-sm font-medium">
             {navLinks.map((link) => (
               <button
                 key={link.id}
                 type="button"
                 onClick={() => navigate(link.id)}
-                className="text-left py-1.5 text-slate-700 hover:text-emerald-700 cursor-pointer"
+                className="text-left py-1.5 text-slate-700 hover:text-emerald-800 cursor-pointer"
               >
                 {link.label}
               </button>
@@ -293,10 +293,10 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl border shadow-sm text-sm font-medium ${
+          className={`fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl border shadow-lg text-sm font-medium ${
             toast.type === 'error'
               ? 'bg-red-50 border-red-200 text-red-900'
-              : 'bg-white border-emerald-200 text-slate-900'
+              : 'bg-[#0b1220] border-slate-800 text-white'
           }`}
         >
           {toast.msg}
@@ -320,6 +320,8 @@ export default function App() {
             onReserve={(p) => void handleReserve(p.storeId, p.productId, 1)}
             onNavigateCatalog={() => navigate('catalog')}
             onNavigateWaitingRoom={() => navigate('waiting-room')}
+            onNavigateAdmin={() => navigate('admin')}
+            onNavigateAiOps={() => navigate('ai-ops')}
           />
         )}
 
@@ -328,6 +330,10 @@ export default function App() {
             storeId={selectedStoreId}
             productId={selectedProductId}
             onBack={() => navigate('catalog')}
+            onSwitchStore={(nextStoreId) => {
+              setSelectedStoreId(nextStoreId);
+              notify(`Switched fulfillment node to ${nextStoreId}.`, 'success');
+            }}
             onReserve={(sId, pId, qty) => handleReserve(sId, pId, qty)}
           />
         )}
@@ -390,47 +396,81 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white mt-16">
-        <div className="max-w-[1280px] mx-auto px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-display font-semibold text-slate-900">Blinkut Flash Sale</span>
-            <span aria-hidden="true">·</span>
-            <a href="/api/openapi.json" target="_blank" rel="noreferrer" className="hover:text-slate-900">
-              OpenAPI Spec
-            </a>
-            <span aria-hidden="true">·</span>
-            <a href="/metrics" target="_blank" rel="noreferrer" className="hover:text-slate-900">
-              Prometheus Metrics
-            </a>
-            <span aria-hidden="true">·</span>
-            <a href="/healthz" target="_blank" rel="noreferrer" className="hover:text-slate-900">
-              Health
-            </a>
+      <footer className="border-t divider-hairline bg-white mt-20">
+        <div className="max-w-[1280px] mx-auto px-6 lg:px-8 py-12 grid grid-cols-2 md:grid-cols-4 gap-8 text-sm">
+          <div className="col-span-2 md:col-span-1 space-y-2.5">
+            <p className="font-display text-lg font-bold tracking-[-0.02em] text-[#0b1220]">
+              Blinkut
+            </p>
+            <p className="text-xs text-slate-500 leading-relaxed max-w-xs">
+              Zero-oversell flash-sale infrastructure across 500 dark stores with atomic holds and
+              signed settlement.
+            </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            {user ? (
-              <>
-                <span className="text-slate-700">
-                  {user.email} ({user.role})
-                </span>
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold text-[#0b1220]">Platform</p>
+            <div className="flex flex-col gap-2 text-xs text-slate-500">
+              <button type="button" onClick={() => navigate('catalog')} className="text-left hover:text-[#0b1220] cursor-pointer">
+                Storefront Catalog
+              </button>
+              <button type="button" onClick={() => navigate('waiting-room')} className="text-left hover:text-[#0b1220] cursor-pointer">
+                Waiting Room
+              </button>
+              <button type="button" onClick={() => navigate('orders')} className="text-left hover:text-[#0b1220] cursor-pointer">
+                Order History
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold text-[#0b1220]">Operations</p>
+            <div className="flex flex-col gap-2 text-xs text-slate-500">
+              <button type="button" onClick={() => navigate('admin')} className="text-left hover:text-[#0b1220] cursor-pointer">
+                Admin & Restock
+              </button>
+              <button type="button" onClick={() => navigate('ai-ops')} className="text-left hover:text-[#0b1220] cursor-pointer">
+                AI Ops Copilot
+              </button>
+              <a href="/api/openapi.json" target="_blank" rel="noreferrer" className="hover:text-[#0b1220]">
+                OpenAPI Specification
+              </a>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold text-[#0b1220]">Account & Health</p>
+            <div className="flex flex-col gap-2 text-xs text-slate-500">
+              <a href="/metrics" target="_blank" rel="noreferrer" className="hover:text-[#0b1220]">
+                Prometheus Metrics
+              </a>
+              <a href="/healthz" target="_blank" rel="noreferrer" className="hover:text-[#0b1220]">
+                Liveness Check
+              </a>
+              {user ? (
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+                  className="text-left font-medium text-slate-700 hover:text-[#0b1220] cursor-pointer"
                 >
-                  Sign out
+                  Sign out ({user.email.split('@')[0]})
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={handleSignIn}
-                className="font-medium text-emerald-700 hover:underline cursor-pointer"
-              >
-                Sign in with Google
-              </button>
-            )}
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSignIn}
+                  className="text-left font-semibold text-emerald-800 hover:underline cursor-pointer"
+                >
+                  Sign in with Google
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="border-t divider-hairline">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <span>Blinkut Flash Sale</span>
+            <span>PostgreSQL Atomic Inventory · Signed Webhooks · CQRS Read Model</span>
           </div>
         </div>
       </footer>
