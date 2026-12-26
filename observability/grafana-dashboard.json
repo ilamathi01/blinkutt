@@ -1,0 +1,44 @@
+{
+  "title": "Blinkut Flash Sale — RED & Inventory Consistency",
+  "uid": "blinkut-flash-sale-v1",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP Request Rate by Route",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum by (route) (rate(blinkut_http_requests_total[1m]))", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "title": "Latency Percentiles (p50 / p95 / p99)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "expr": "blinkut_http_duration_ms", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "title": "Inventory Reservations vs Rejected (409)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        { "expr": "rate(blinkut_inventory_reservations_total[1m])", "refId": "A" },
+        { "expr": "rate(blinkut_inventory_reservations_rejected_stock_total[1m])", "refId": "B" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Outbox Backlog, Consumer Lag & DLQ",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        { "expr": "blinkut_outbox_backlog", "refId": "A" },
+        { "expr": "blinkut_consumer_lag", "refId": "B" },
+        { "expr": "blinkut_dlq_messages", "refId": "C" }
+      ]
+    }
+  ]
+}

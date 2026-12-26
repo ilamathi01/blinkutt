@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blinkut-flash-sale
+  labels:
+    app: blinkut-flash-sale
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: blinkut-flash-sale
+  template:
+    metadata:
+      labels:
+        app: blinkut-flash-sale
+    spec:
+      containers:
+        - name: blinkut-api
+          image: ghcr.io/ilamathi01/blinkut:latest
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - secretRef:
+                name: blinkut-secrets
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: EVAL_MODE
+              value: "false"
+            - name: RESERVATION_TTL_SECONDS
+              value: "300"
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "768Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blinkut-service
+spec:
+  selector:
+    app: blinkut-flash-sale
+  ports:
+    - port: 80
+      targetPort: 3000
+  type: ClusterIP
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: blinkut-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: blinkut-flash-sale
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 65

@@ -1,0 +1,6 @@
+{
+  "name": "Blinkut Flash Sale",
+  "description": "Distributed quick-commerce flash-sale inventory platform engineered for zero-oversell atomic reservations, event-driven checkout saga, observability, and AI Ops diagnostics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
